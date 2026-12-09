@@ -46,9 +46,19 @@ async function sendTelegramMessage(settings, text) {
   return data;
 }
 
+function normalizeNtfyTopic(raw) {
+  let t = String(raw || '').trim();
+  t = t.replace(/^https?:\/\/ntfy\.sh\//i, '').replace(/^ntfy\.sh\//i, '');
+  t = t.replace(/^\/+|\/+$/g, '').trim();
+  return t;
+}
+
 async function sendNtfyNotification(settings, titleAscii, body) {
-  const topic = (settings.ntfyTopic || process.env.NTFY_TOPIC || '').trim();
+  const topic = normalizeNtfyTopic(settings.ntfyTopic || process.env.NTFY_TOPIC || '');
   if (!topic) return { skipped: true };
+  if (/[\s/]/.test(topic)) {
+    throw new Error('Tên kênh ntfy chỉ gồm chữ, số, dấu gạch ngang (không chứa khoảng trắng hoặc dấu /).');
+  }
 
   const res = await fetch(`https://ntfy.sh/${encodeURIComponent(topic)}`, {
     method: 'POST',
