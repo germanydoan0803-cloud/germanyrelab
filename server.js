@@ -26,11 +26,31 @@ function requireAdmin(req, res, next) {
   next();
 }
 
+async function sendTelegramMessage(settings, text) {
+  const token = settings.telegramBotToken || process.env.TELEGRAM_BOT_TOKEN;
+  const chatId = settings.telegramChatId || process.env.TELEGRAM_CHAT_ID;
+  if (!token || !chatId) return { skipped: true };
+
+  const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      chat_id: chatId,
+      text,
+    }),
+  });
+  const data = await res.json();
+  if (!res.ok || !data.ok) {
+    throw new Error(data.description || 'Không gửi được tin nhắn Telegram.');
+  }
+  return data;
+}
+
 // --- Public API ---
 
 app.get('/api/public/config', (req, res) => {
   const db = readDb();
-  const { adminPin, ...publicSettings } = db.settings;
+  const { adminPin, telegramBotToken, telegramChatId, ...publicSettings } = db.settings;
   res.json({
     settings: publicSettings,
     services: db.services.filter((s) => s.active),
@@ -108,6 +128,23 @@ app.post('/api/public/bookings', (req, res) => {
 
   db.bookings.push(booking);
   writeDb(db);
+
+  const priceFormatted = Number(booking.priceVnd || 0).toLocaleString('vi-VN') + 'đ';
+  const msg = [
+    `🔔 CÓ LỊCH ĐẶT MỚI — ${db.settings.brandName}`,
+    `📌 Mã: ${booking.code}`,
+    `👤 Khách: ${booking.customerName}`,
+    `📞 SĐT: ${booking.customerPhone}`,
+    `💆 Gói: ${booking.serviceName} (${priceFormatted})`,
+    `📅 Thời gian: ${booking.date} • ${booking.startTime} - ${booking.endTime}`,
+    booking.note ? `📝 Ghi chú: ${booking.note}` : null,
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  sendTelegramMessage(db.settings, msg).catch((err) => {
+    console.error('Telegram notify error:', err.message);
+  });
 
   res.status(201).json({ booking });
 });
@@ -218,6 +255,8 @@ app.put('/api/admin/settings', requireAdmin, (req, res) => {
     'location',
     'phone',
     'zaloLink',
+    'telegramBotToken',
+    'telegramChatId',
     'slotIntervalMinutes',
     'bufferMinutes',
     'maxAdvanceDays',
@@ -234,6 +273,24 @@ app.put('/api/admin/settings', requireAdmin, (req, res) => {
   }
   writeDb(db);
   res.json({ settings: db.settings });
+});
+
+app.post('/api/admin/test-telegram', requireAdmin, async (req, res) => {
+  try {
+    const db = req.db;
+    const token = req.body?.telegramBotToken ?? db.settings.telegramBotToken;
+    const chatId = req.body?.telegramChatId ?? db.settings.telegramChatId;
+    if (!token || !chatId) {
+      return res.status(400).json({ error: 'Vui lòng nhập đủ Bot Token và Chat ID.' });
+    }
+    await sendTelegramMessage(
+      { telegramBotToken: token, telegramChatId: chatId },
+      `✅ Kết nối thông báo thành công cho ${db.settings.brandName}! Khi có khách đặt lịch mới, hệ thống sẽ báo về đây ngay lập tức.`
+    );
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
 });
 
 app.post('/api/admin/services', requireAdmin, (req, res) => {

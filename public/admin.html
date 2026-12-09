@@ -210,6 +210,26 @@
             <label>Link Zalo (VD: https://zalo.me/0901234567)</label>
             <input class="form-control" id="setZaloLink" />
           </div>
+          <div style="background: var(--surface-soft); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 14px; margin-bottom: 14px;">
+            <h4 style="margin-bottom: 6px;">🔔 Thông báo về điện thoại qua Telegram</h4>
+            <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 10px;">
+              Tạo bot trên Telegram qua <code>@BotFather</code> để nhận tin nhắn báo ngay khi có khách đặt lịch.
+            </p>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+              <div class="form-group" style="margin-bottom: 0;">
+                <label>Telegram Bot Token</label>
+                <input class="form-control" id="setTgToken" placeholder="VD: 7123456789:AAF..." />
+              </div>
+              <div class="form-group" style="margin-bottom: 0;">
+                <label>Telegram Chat ID</label>
+                <input class="form-control" id="setTgChatId" placeholder="VD: 123456789" />
+              </div>
+            </div>
+            <div style="margin-top: 10px; display: flex; align-items: center; gap: 10px;">
+              <button type="button" class="btn btn-outline btn-sm" id="testTgBtn">🔔 Gửi tin nhắn thử</button>
+              <span id="testTgMsg" style="font-size: 12px;"></span>
+            </div>
+          </div>
           <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px;">
             <div class="form-group">
               <label>Khoảng cách slot (phút)</label>

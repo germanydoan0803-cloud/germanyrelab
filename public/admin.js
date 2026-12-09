@@ -283,6 +283,8 @@ function renderSettings() {
   document.getElementById('setBio').value = s.bio || '';
   document.getElementById('setLocation').value = s.location || '';
   document.getElementById('setZaloLink').value = s.zaloLink || '';
+  document.getElementById('setTgToken').value = s.telegramBotToken || '';
+  document.getElementById('setTgChatId').value = s.telegramChatId || '';
   document.getElementById('setInterval').value = s.slotIntervalMinutes || 30;
   document.getElementById('setBuffer').value = s.bufferMinutes || 15;
 
@@ -361,6 +363,8 @@ document.getElementById('settingsForm').addEventListener('submit', async (e) => 
     bio: document.getElementById('setBio').value,
     location: document.getElementById('setLocation').value,
     zaloLink: document.getElementById('setZaloLink').value,
+    telegramBotToken: document.getElementById('setTgToken').value.trim(),
+    telegramChatId: document.getElementById('setTgChatId').value.trim(),
     slotIntervalMinutes: Number(document.getElementById('setInterval').value),
     bufferMinutes: Number(document.getElementById('setBuffer').value),
     workingHours,
@@ -387,6 +391,26 @@ document.getElementById('settingsForm').addEventListener('submit', async (e) => 
   msg.textContent = '✓ Đã lưu cài đặt!';
   setTimeout(() => (msg.textContent = ''), 2500);
   await loadDashboard();
+});
+
+document.getElementById('testTgBtn').addEventListener('click', async () => {
+  const msgEl = document.getElementById('testTgMsg');
+  msgEl.textContent = 'Đang gửi...';
+  msgEl.style.color = 'var(--text-muted)';
+  try {
+    await apiFetch('/api/admin/test-telegram', {
+      method: 'POST',
+      body: JSON.stringify({
+        telegramBotToken: document.getElementById('setTgToken').value.trim(),
+        telegramChatId: document.getElementById('setTgChatId').value.trim(),
+      }),
+    });
+    msgEl.textContent = '✓ Đã gửi! Hãy kiểm tra Telegram trên điện thoại.';
+    msgEl.style.color = 'var(--primary)';
+  } catch (err) {
+    msgEl.textContent = '✕ ' + err.message;
+    msgEl.style.color = 'var(--danger)';
+  }
 });
 
 if (adminState.pin) {

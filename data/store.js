@@ -13,6 +13,8 @@ const DEFAULT_DB = {
     location: 'Liên hệ Zalo 0909.05.4510 để xác nhận địa điểm',
     phone: '0909.05.4510',
     zaloLink: 'https://zalo.me/0909054510',
+    telegramBotToken: process.env.TELEGRAM_BOT_TOKEN || '',
+    telegramChatId: process.env.TELEGRAM_CHAT_ID || '',
     adminPin: process.env.ADMIN_PIN || '1234',
     slotIntervalMinutes: 30,
     bufferMinutes: 15,
