@@ -136,7 +136,7 @@ function getAvailableSlots(db, dateStr, serviceId) {
   const duration = Number(service.durationMinutes);
 
   const activeBookings = db.bookings.filter(
-    (b) => b.date === dateStr && b.status !== 'cancelled'
+    (b) => b.date === dateStr && (b.status === 'confirmed' || b.status === 'completed')
   );
 
   const currentMins = now.getHours() * 60 + now.getMinutes();

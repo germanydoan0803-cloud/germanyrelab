@@ -179,7 +179,8 @@ function renderBookings() {
           <div class="booking-actions">
             ${cleanTel ? `<a class="btn btn-outline btn-sm" href="tel:${escapeHtml(cleanTel)}">📞 Gọi khách</a>` : ''}
             ${cleanTel ? `<a class="btn btn-outline btn-sm" href="https://zalo.me/${escapeHtml(cleanTel)}" target="_blank" rel="noopener">💬 Zalo khách</a>` : ''}
-            ${b.status !== 'completed' ? `<button class="btn btn-primary btn-sm" onclick="updateStatus('${b.id}', 'completed')">✓ Hoàn thành</button>` : ''}
+            ${b.status === 'pending' ? `<button class="btn btn-primary btn-sm" onclick="updateStatus('${b.id}', 'confirmed')">✓ Xác nhận (Khoá giờ)</button>` : ''}
+            ${b.status === 'confirmed' ? `<button class="btn btn-primary btn-sm" onclick="updateStatus('${b.id}', 'completed')">✓ Hoàn thành</button>` : ''}
             ${b.status !== 'cancelled' ? `<button class="btn btn-outline btn-sm" onclick="updateStatus('${b.id}', 'cancelled')">Huỷ lịch</button>` : ''}
             ${b.status === 'cancelled' ? `<button class="btn btn-outline btn-sm" onclick="updateStatus('${b.id}', 'confirmed')">Khôi phục</button>` : ''}
             <button class="btn btn-ghost btn-sm" style="color: var(--danger);" onclick="deleteBooking('${b.id}')">Xoá</button>

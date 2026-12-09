@@ -26,7 +26,7 @@ function requireAdmin(req, res, next) {
   next();
 }
 
-async function sendTelegramMessage(settings, text) {
+async function sendTelegramMessage(settings, text, extraBody = {}) {
   const token = settings.telegramBotToken || process.env.TELEGRAM_BOT_TOKEN;
   const chatId = settings.telegramChatId || process.env.TELEGRAM_CHAT_ID;
   if (!token || !chatId) return { skipped: true };
@@ -37,6 +37,7 @@ async function sendTelegramMessage(settings, text) {
     body: JSON.stringify({
       chat_id: chatId,
       text,
+      ...extraBody,
     }),
   });
   const data = await res.json();
@@ -44,6 +45,41 @@ async function sendTelegramMessage(settings, text) {
     throw new Error(data.description || 'Không gửi được tin nhắn Telegram.');
   }
   return data;
+}
+
+async function telegramApi(token, method, body) {
+  const res = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  return res.json();
+}
+
+async function registerTelegramWebhook(settings, req) {
+  const token = (settings.telegramBotToken || process.env.TELEGRAM_BOT_TOKEN || '').trim();
+  if (!token) return;
+  const proto = req.headers['x-forwarded-proto'] || req.protocol || 'http';
+  const host = req.headers['x-forwarded-host'] || req.headers.host;
+  if (proto !== 'https' || !host) return;
+  const webhookUrl = `https://${host}/api/telegram/webhook`;
+  await telegramApi(token, 'setWebhook', { url: webhookUrl }).catch((err) => {
+    console.error('setWebhook error:', err.message);
+  });
+}
+
+function hasSlotConflict(db, booking) {
+  const buffer = Number(db.settings.bufferMinutes) || 0;
+  const bStart = timeToMinutes(booking.startTime);
+  const bEnd = timeToMinutes(booking.endTime);
+  return db.bookings.some((other) => {
+    if (other.id === booking.id) return false;
+    if (other.date !== booking.date) return false;
+    if (other.status !== 'confirmed' && other.status !== 'completed') return false;
+    const oStart = timeToMinutes(other.startTime);
+    const oEnd = timeToMinutes(other.endTime);
+    return bStart < oEnd + buffer && bEnd + buffer > oStart;
+  });
 }
 
 function normalizeNtfyTopic(raw) {
@@ -151,7 +187,7 @@ app.post('/api/public/bookings', (req, res) => {
     customerName: cleanName,
     customerPhone: cleanPhone,
     note: note ? String(note).trim().slice(0, 500) : '',
-    status: 'confirmed',
+    status: 'pending',
     createdAt: new Date().toISOString(),
   };
 
@@ -160,18 +196,29 @@ app.post('/api/public/bookings', (req, res) => {
 
   const priceFormatted = Number(booking.priceVnd || 0).toLocaleString('vi-VN') + 'đ';
   const msg = [
-    `🔔 CÓ LỊCH ĐẶT MỚI — ${db.settings.brandName}`,
+    `🔔 CÓ LỊCH ĐẶT MỚI (CHỜ XÁC NHẬN) — ${db.settings.brandName}`,
     `📌 Mã: ${booking.code}`,
     `👤 Khách: ${booking.customerName}`,
     `📞 SĐT: ${booking.customerPhone}`,
     `💆 Gói: ${booking.serviceName} (${priceFormatted})`,
     `📅 Thời gian: ${booking.date} • ${booking.startTime} - ${booking.endTime}`,
     booking.note ? `📝 Ghi chú: ${booking.note}` : null,
+    ``,
+    `👉 Bấm nút bên dưới hoặc trả lời "OK" để khoá giờ này:`,
   ]
-    .filter(Boolean)
+    .filter((line) => line !== null)
     .join('\n');
 
-  sendTelegramMessage(db.settings, msg).catch((err) => {
+  sendTelegramMessage(db.settings, msg, {
+    reply_markup: {
+      inline_keyboard: [
+        [
+          { text: '✅ OK - Khoá giờ', callback_data: `confirm:${booking.code}` },
+          { text: '❌ Huỷ lịch', callback_data: `cancel:${booking.code}` },
+        ],
+      ],
+    },
+  }).catch((err) => {
     console.error('Telegram notify error:', err.message);
   });
   sendNtfyNotification(db.settings, `${db.settings.brandName} - Lich dat moi`, msg).catch((err) => {
@@ -277,7 +324,7 @@ app.delete('/api/admin/bookings/:id', requireAdmin, (req, res) => {
   res.json({ ok: true });
 });
 
-app.put('/api/admin/settings', requireAdmin, (req, res) => {
+app.put('/api/admin/settings', requireAdmin, async (req, res) => {
   const db = req.db;
   const incoming = req.body || {};
   const fields = [
@@ -305,6 +352,7 @@ app.put('/api/admin/settings', requireAdmin, (req, res) => {
     db.settings.adminPin = String(incoming.newAdminPin).trim();
   }
   writeDb(db);
+  await registerTelegramWebhook(db.settings, req);
   res.json({ settings: db.settings });
 });
 
@@ -336,11 +384,134 @@ app.post('/api/admin/test-telegram', requireAdmin, async (req, res) => {
     }
     await sendTelegramMessage(
       { telegramBotToken: token, telegramChatId: chatId },
-      `✅ Kết nối thông báo thành công cho ${db.settings.brandName}! Khi có khách đặt lịch mới, hệ thống sẽ báo về đây ngay lập tức.`
+      `✅ Kết nối thông báo thành công cho ${db.settings.brandName}! Khi có khách đặt lịch mới, bạn chỉ cần bấm nút "✅ OK - Khoá giờ" hoặc nhắn "OK" để khoá giờ.`
     );
+    await registerTelegramWebhook({ telegramBotToken: token }, req);
     res.json({ ok: true });
   } catch (err) {
     res.status(400).json({ error: err.message });
+  }
+});
+
+// --- Telegram Webhook (Confirm / Cancel bookings from Telegram) ---
+
+app.post('/api/telegram/webhook', async (req, res) => {
+  res.json({ ok: true });
+
+  try {
+    const db = readDb();
+    const token = (db.settings.telegramBotToken || process.env.TELEGRAM_BOT_TOKEN || '').trim();
+    const allowedChatId = String(db.settings.telegramChatId || process.env.TELEGRAM_CHAT_ID || '').trim();
+    if (!token || !allowedChatId) return;
+
+    const update = req.body || {};
+
+    // 1. Inline button tap: confirm:GC-XXXX or cancel:GC-XXXX
+    if (update.callback_query) {
+      const cq = update.callback_query;
+      const fromChatId = String(cq.message?.chat?.id || cq.from?.id || '');
+      if (fromChatId !== allowedChatId) return;
+
+      const [action, code] = String(cq.data || '').split(':');
+      const booking = db.bookings.find((b) => b.code === code);
+      if (!booking) {
+        await telegramApi(token, 'answerCallbackQuery', {
+          callback_query_id: cq.id,
+          text: 'Không tìm thấy lịch hẹn này.',
+        });
+        return;
+      }
+
+      if (action === 'confirm') {
+        if (hasSlotConflict(db, booking)) {
+          await telegramApi(token, 'answerCallbackQuery', {
+            callback_query_id: cq.id,
+            text: '⚠️ Khung giờ này đã có lịch khác được xác nhận trước đó!',
+            show_alert: true,
+          });
+          return;
+        }
+        booking.status = 'confirmed';
+        writeDb(db);
+        await telegramApi(token, 'answerCallbackQuery', {
+          callback_query_id: cq.id,
+          text: `✅ Đã khoá giờ ${booking.date} ${booking.startTime}!`,
+        });
+        await telegramApi(token, 'editMessageText', {
+          chat_id: fromChatId,
+          message_id: cq.message.message_id,
+          text: `✅ ĐÃ XÁC NHẬN & KHOÁ GIỜ\n📌 Mã: ${booking.code}\n👤 Khách: ${booking.customerName} (${booking.customerPhone})\n💆 Gói: ${booking.serviceName}\n📅 Thời gian: ${booking.date} • ${booking.startTime} - ${booking.endTime}`,
+        });
+      } else if (action === 'cancel') {
+        booking.status = 'cancelled';
+        writeDb(db);
+        await telegramApi(token, 'answerCallbackQuery', {
+          callback_query_id: cq.id,
+          text: `❌ Đã huỷ lịch ${booking.code}.`,
+        });
+        await telegramApi(token, 'editMessageText', {
+          chat_id: fromChatId,
+          message_id: cq.message.message_id,
+          text: `❌ ĐÃ HUỶ LỊCH\n📌 Mã: ${booking.code}\n👤 Khách: ${booking.customerName} (${booking.customerPhone})\n📅 Thời gian: ${booking.date} • ${booking.startTime} - ${booking.endTime}`,
+        });
+      }
+      return;
+    }
+
+    // 2. Text reply: "ok", "ok GC-1234", "huy", "huy GC-1234"
+    if (update.message && update.message.text) {
+      const fromChatId = String(update.message.chat?.id || '');
+      if (fromChatId !== allowedChatId) return;
+
+      const text = String(update.message.text).trim();
+      const lower = text.toLowerCase();
+      const isConfirm = /^(ok|oke|okay|duyệt|duyet|xác nhận|xac nhan|đồng ý|dong y)\b/i.test(lower);
+      const isCancel = /^(huy|huỷ|hủy|cancel|từ chối|tu choi)\b/i.test(lower);
+      if (!isConfirm && !isCancel) return;
+
+      let codeMatch = text.match(/GC-\d{4}/i);
+      if (!codeMatch && update.message.reply_to_message?.text) {
+        codeMatch = update.message.reply_to_message.text.match(/GC-\d{4}/i);
+      }
+
+      let booking = null;
+      if (codeMatch) {
+        booking = db.bookings.find((b) => b.code === codeMatch[0].toUpperCase());
+      } else {
+        const pendingList = db.bookings.filter((b) => b.status === 'pending');
+        booking = pendingList[pendingList.length - 1] || null;
+      }
+
+      if (!booking) {
+        await sendTelegramMessage(db.settings, 'ℹ️ Hiện không có lịch nào đang chờ xác nhận.');
+        return;
+      }
+
+      if (isConfirm) {
+        if (hasSlotConflict(db, booking)) {
+          await sendTelegramMessage(
+            db.settings,
+            `⚠️ Không thể xác nhận ${booking.code} vì khung giờ ${booking.date} (${booking.startTime} - ${booking.endTime}) đã có lịch khác được khoá.`
+          );
+          return;
+        }
+        booking.status = 'confirmed';
+        writeDb(db);
+        await sendTelegramMessage(
+          db.settings,
+          `✅ Đã xác nhận & KHOÁ GIỜ cho mã ${booking.code}:\n👤 ${booking.customerName} (${booking.customerPhone})\n📅 ${booking.date} • ${booking.startTime} - ${booking.endTime}`
+        );
+      } else if (isCancel) {
+        booking.status = 'cancelled';
+        writeDb(db);
+        await sendTelegramMessage(
+          db.settings,
+          `❌ Đã huỷ lịch ${booking.code} (${booking.date} • ${booking.startTime}). Giờ này vẫn đang mở trống.`
+        );
+      }
+    }
+  } catch (err) {
+    console.error('Telegram webhook error:', err.message);
   }
 });
 

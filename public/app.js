@@ -306,6 +306,7 @@ function showConfirmation(booking) {
   document.getElementById('confirmCode').textContent = booking.code;
 
   document.getElementById('confirmDetails').innerHTML = `
+    <div class="confirm-row"><span>Trạng thái</span><strong>${escapeHtml(STATUS_LABELS[booking.status] || booking.status)}</strong></div>
     <div class="confirm-row"><span>Dịch vụ</span><strong>${escapeHtml(booking.serviceName)}</strong></div>
     <div class="confirm-row"><span>Thời gian</span><strong>${formatDisplayDate(booking.date)} (${booking.startTime} - ${booking.endTime})</strong></div>
     <div class="confirm-row"><span>Khách hàng</span><strong>${escapeHtml(booking.customerName)}</strong></div>
