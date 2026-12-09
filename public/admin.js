@@ -290,8 +290,6 @@ function renderSettings() {
   document.getElementById('setNtfyTopic').value = s.ntfyTopic || '';
   document.getElementById('setTgToken').value = s.telegramBotToken || '';
   document.getElementById('setTgChatId').value = s.telegramChatId || '';
-  document.getElementById('setGmailUser').value = s.gmailUser || '';
-  document.getElementById('setGmailPass').value = s.gmailAppPassword || '';
   document.getElementById('setInterval').value = s.slotIntervalMinutes || 30;
   document.getElementById('setBuffer').value = s.bufferMinutes || 15;
 
@@ -373,8 +371,6 @@ document.getElementById('settingsForm').addEventListener('submit', async (e) => 
     ntfyTopic: document.getElementById('setNtfyTopic').value.trim(),
     telegramBotToken: document.getElementById('setTgToken').value.trim(),
     telegramChatId: document.getElementById('setTgChatId').value.trim(),
-    gmailUser: document.getElementById('setGmailUser').value.trim(),
-    gmailAppPassword: document.getElementById('setGmailPass').value.trim(),
     slotIntervalMinutes: Number(document.getElementById('setInterval').value),
     bufferMinutes: Number(document.getElementById('setBuffer').value),
     workingHours,
@@ -415,26 +411,6 @@ document.getElementById('testNtfyBtn').addEventListener('click', async () => {
       }),
     });
     msgEl.textContent = '✓ Đã gửi! Hãy kiểm tra app ntfy trên điện thoại.';
-    msgEl.style.color = 'var(--primary)';
-  } catch (err) {
-    msgEl.textContent = '✕ ' + err.message;
-    msgEl.style.color = 'var(--danger)';
-  }
-});
-
-document.getElementById('testEmailBtn').addEventListener('click', async () => {
-  const msgEl = document.getElementById('testEmailMsg');
-  msgEl.textContent = 'Đang gửi...';
-  msgEl.style.color = 'var(--text-muted)';
-  try {
-    await apiFetch('/api/admin/test-email', {
-      method: 'POST',
-      body: JSON.stringify({
-        gmailUser: document.getElementById('setGmailUser').value.trim(),
-        gmailAppPassword: document.getElementById('setGmailPass').value.trim(),
-      }),
-    });
-    msgEl.textContent = '✓ Đã gửi email thử vào Gmail của bạn!';
     msgEl.style.color = 'var(--primary)';
   } catch (err) {
     msgEl.textContent = '✕ ' + err.message;

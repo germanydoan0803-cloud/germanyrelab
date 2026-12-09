@@ -686,4 +686,13 @@ app.get('/admin', (req, res) => {
 app.listen(PORT, () => {
   console.log(`Stretch Booking server running at http://localhost:${PORT}`);
   console.log(`Admin dashboard at http://localhost:${PORT}/admin`);
+
+  const db = readDb();
+  const token = (db.settings.telegramBotToken || process.env.TELEGRAM_BOT_TOKEN || '').trim();
+  const externalUrl = (process.env.RENDER_EXTERNAL_URL || '').replace(/\/+$/, '');
+  if (token && externalUrl.startsWith('https://')) {
+    telegramApi(token, 'setWebhook', { url: `${externalUrl}/api/telegram/webhook` }).catch((err) => {
+      console.error('Boot setWebhook error:', err.message);
+    });
+  }
 });

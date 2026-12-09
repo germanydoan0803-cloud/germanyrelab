@@ -263,7 +263,6 @@ document.getElementById('bookingForm').addEventListener('submit', async (e) => {
         startTime: state.selectedSlot.startTime,
         customerName: document.getElementById('customerName').value,
         customerPhone: document.getElementById('customerPhone').value,
-        customerEmail: document.getElementById('customerEmail').value,
         note: document.getElementById('customerNote').value,
       }),
     });
