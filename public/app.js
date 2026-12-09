@@ -54,6 +54,16 @@ async function init() {
     document.getElementById('heroTrainer').textContent = `👤 ${state.settings.trainerName}`;
     document.getElementById('heroLocation').textContent = `📍 ${state.settings.location}`;
 
+    const phoneEl = document.getElementById('heroPhone');
+    if (state.settings.phone) {
+      const cleanTel = String(state.settings.phone).replace(/[^0-9+]/g, '');
+      phoneEl.href = `tel:${cleanTel}`;
+      phoneEl.textContent = `📞 ${state.settings.phone}`;
+      phoneEl.classList.remove('hidden');
+    } else {
+      phoneEl.classList.add('hidden');
+    }
+
     const zaloEl = document.getElementById('heroZalo');
     if (state.settings.zaloLink) {
       zaloEl.href = state.settings.zaloLink;

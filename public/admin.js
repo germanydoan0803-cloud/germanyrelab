@@ -161,6 +161,7 @@ function renderBookings() {
   listEl.innerHTML = items
     .map((b) => {
       const st = STATUS_MAP[b.status] || { label: b.status, cls: '' };
+      const cleanTel = String(b.customerPhone || '').replace(/[^0-9+]/g, '');
       return `
         <div class="booking-card">
           <div class="booking-head">
@@ -171,11 +172,13 @@ function renderBookings() {
             <span class="badge ${st.cls}">${st.label}</span>
           </div>
           <div style="font-size: 14px;">
-            <div><strong>${escapeHtml(b.customerName)}</strong> — <a href="tel:${escapeHtml(b.customerPhone)}">${escapeHtml(b.customerPhone)}</a></div>
+            <div><strong>${escapeHtml(b.customerName)}</strong> — <a href="tel:${escapeHtml(cleanTel)}">${escapeHtml(b.customerPhone)}</a></div>
             <div style="color: var(--text-muted); margin-top: 2px;">${escapeHtml(b.serviceName)} (${b.durationMinutes}p • ${formatVnd(b.priceVnd)})</div>
             ${b.note ? `<div style="margin-top: 4px; font-size: 13px; background: var(--bg); padding: 6px 10px; border-radius: 6px;">📝 ${escapeHtml(b.note)}</div>` : ''}
           </div>
           <div class="booking-actions">
+            ${cleanTel ? `<a class="btn btn-outline btn-sm" href="tel:${escapeHtml(cleanTel)}">📞 Gọi khách</a>` : ''}
+            ${cleanTel ? `<a class="btn btn-outline btn-sm" href="https://zalo.me/${escapeHtml(cleanTel)}" target="_blank" rel="noopener">💬 Zalo khách</a>` : ''}
             ${b.status !== 'completed' ? `<button class="btn btn-primary btn-sm" onclick="updateStatus('${b.id}', 'completed')">✓ Hoàn thành</button>` : ''}
             ${b.status !== 'cancelled' ? `<button class="btn btn-outline btn-sm" onclick="updateStatus('${b.id}', 'cancelled')">Huỷ lịch</button>` : ''}
             ${b.status === 'cancelled' ? `<button class="btn btn-outline btn-sm" onclick="updateStatus('${b.id}', 'confirmed')">Khôi phục</button>` : ''}
