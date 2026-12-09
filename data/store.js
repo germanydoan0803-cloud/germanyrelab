@@ -16,6 +16,8 @@ const DEFAULT_DB = {
     ntfyTopic: process.env.NTFY_TOPIC || '',
     telegramBotToken: process.env.TELEGRAM_BOT_TOKEN || '',
     telegramChatId: process.env.TELEGRAM_CHAT_ID || '',
+    gmailUser: process.env.GMAIL_USER || '',
+    gmailAppPassword: process.env.GMAIL_APP_PASSWORD || '',
     adminPin: process.env.ADMIN_PIN || '1234',
     slotIntervalMinutes: 30,
     bufferMinutes: 15,

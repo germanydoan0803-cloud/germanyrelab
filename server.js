@@ -1,6 +1,7 @@
 const express = require('express');
 const path = require('path');
 const crypto = require('crypto');
+const nodemailer = require('nodemailer');
 const {
   readDb,
   writeDb,
@@ -111,11 +112,45 @@ async function sendNtfyNotification(settings, titleAscii, body) {
   return { ok: true };
 }
 
+async function sendCustomerConfirmationEmail(settings, booking) {
+  const user = (settings.gmailUser || process.env.GMAIL_USER || '').trim();
+  const pass = (settings.gmailAppPassword || process.env.GMAIL_APP_PASSWORD || '').replace(/\s+/g, '');
+  if (!user || !pass || !booking.customerEmail) return { skipped: true };
+
+  const transporter = nodemailer.createTransport({
+    service: 'gmail',
+    auth: { user, pass },
+  });
+
+  const priceFormatted = Number(booking.priceVnd || 0).toLocaleString('vi-VN') + 'đ';
+  const subject = `[${settings.brandName}] Xác nhận lịch hẹn ${booking.code} (${booking.date} • ${booking.startTime})`;
+  const text = [
+    `Chào ${booking.customerName},`,
+    ``,
+    `${settings.brandName} xin xác nhận lịch hẹn của bạn đã được duyệt:`,
+    `- Mã lịch hẹn: ${booking.code}`,
+    `- Gói dịch vụ: ${booking.serviceName} (${booking.durationMinutes} phút - ${priceFormatted})`,
+    `- Thời gian: ${booking.date} từ ${booking.startTime} đến ${booking.endTime}`,
+    `- Địa điểm: ${settings.location}`,
+    `- Liên hệ / Zalo: ${settings.phone}`,
+    ``,
+    `Hẹn gặp bạn tại ${settings.brandName}!`,
+  ].join('\n');
+
+  await transporter.sendMail({
+    from: `"${settings.brandName}" <${user}>`,
+    to: booking.customerEmail,
+    subject,
+    text,
+  });
+  return { ok: true };
+}
+
 // --- Public API ---
 
 app.get('/api/public/config', (req, res) => {
   const db = readDb();
-  const { adminPin, ntfyTopic, telegramBotToken, telegramChatId, ...publicSettings } = db.settings;
+  const { adminPin, ntfyTopic, telegramBotToken, telegramChatId, gmailUser, gmailAppPassword, ...publicSettings } = db.settings;
   res.json({
     settings: publicSettings,
     services: db.services.filter((s) => s.active),
@@ -136,7 +171,7 @@ app.get('/api/public/slots', (req, res) => {
 });
 
 app.post('/api/public/bookings', (req, res) => {
-  const { serviceId, date, startTime, customerName, customerPhone, note } = req.body || {};
+  const { serviceId, date, startTime, customerName, customerPhone, customerEmail, note } = req.body || {};
 
   if (!serviceId || !date || !startTime || !customerName || !customerPhone) {
     return res.status(400).json({ error: 'Vui lòng điền đầy đủ thông tin bắt buộc.' });
@@ -144,6 +179,10 @@ app.post('/api/public/bookings', (req, res) => {
 
   const cleanName = String(customerName).trim();
   const cleanPhone = String(customerPhone).trim();
+  const cleanEmail = customerEmail ? String(customerEmail).trim() : '';
+  if (cleanEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    return res.status(400).json({ error: 'Email không hợp lệ.' });
+  }
   if (cleanName.length < 2) {
     return res.status(400).json({ error: 'Vui lòng nhập họ tên hợp lệ.' });
   }
@@ -186,6 +225,7 @@ app.post('/api/public/bookings', (req, res) => {
     endTime: matchedSlot.endTime,
     customerName: cleanName,
     customerPhone: cleanPhone,
+    customerEmail: cleanEmail,
     note: note ? String(note).trim().slice(0, 500) : '',
     status: 'pending',
     createdAt: new Date().toISOString(),
@@ -308,8 +348,14 @@ app.patch('/api/admin/bookings/:id', requireAdmin, (req, res) => {
   if (!allowed.includes(status)) {
     return res.status(400).json({ error: 'Trạng thái không hợp lệ.' });
   }
+  const prevStatus = booking.status;
   booking.status = status;
   writeDb(db);
+  if (status === 'confirmed' && prevStatus !== 'confirmed') {
+    sendCustomerConfirmationEmail(db.settings, booking).catch((err) => {
+      console.error('Customer email error:', err.message);
+    });
+  }
   res.json({ booking });
 });
 
@@ -337,6 +383,8 @@ app.put('/api/admin/settings', requireAdmin, async (req, res) => {
     'ntfyTopic',
     'telegramBotToken',
     'telegramChatId',
+    'gmailUser',
+    'gmailAppPassword',
     'slotIntervalMinutes',
     'bufferMinutes',
     'maxAdvanceDays',
@@ -367,6 +415,34 @@ app.post('/api/admin/test-ntfy', requireAdmin, async (req, res) => {
       { ntfyTopic: topic },
       `${db.settings.brandName} - Thu thong bao`,
       `Kết nối ntfy thành công cho ${db.settings.brandName}! Khi có khách đặt lịch mới, điện thoại sẽ báo ngay.`
+    );
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+app.post('/api/admin/test-email', requireAdmin, async (req, res) => {
+  try {
+    const db = req.db;
+    const gmailUser = (req.body?.gmailUser ?? db.settings.gmailUser ?? '').trim();
+    const gmailAppPassword = (req.body?.gmailAppPassword ?? db.settings.gmailAppPassword ?? '').replace(/\s+/g, '');
+    if (!gmailUser || !gmailAppPassword) {
+      return res.status(400).json({ error: 'Vui lòng nhập đủ Gmail và Mật khẩu ứng dụng (16 ký tự).' });
+    }
+    await sendCustomerConfirmationEmail(
+      { ...db.settings, gmailUser, gmailAppPassword },
+      {
+        code: 'GC-TEST',
+        customerName: 'Khách hàng thử nghiệm',
+        customerEmail: gmailUser,
+        serviceName: '60 PHÚT — Trị liệu theo vùng',
+        durationMinutes: 60,
+        priceVnd: 250000,
+        date: '2026-12-10',
+        startTime: '18:00',
+        endTime: '19:00',
+      }
     );
     res.json({ ok: true });
   } catch (err) {
@@ -433,6 +509,9 @@ app.post('/api/telegram/webhook', async (req, res) => {
         }
         booking.status = 'confirmed';
         writeDb(db);
+        sendCustomerConfirmationEmail(db.settings, booking).catch((err) => {
+          console.error('Customer email error:', err.message);
+        });
         const cleanTel = String(booking.customerPhone || '').replace(/[^0-9+]/g, '');
         await telegramApi(token, 'answerCallbackQuery', {
           callback_query_id: cq.id,
@@ -514,6 +593,9 @@ app.post('/api/telegram/webhook', async (req, res) => {
         }
         booking.status = 'confirmed';
         writeDb(db);
+        sendCustomerConfirmationEmail(db.settings, booking).catch((err) => {
+          console.error('Customer email error:', err.message);
+        });
         const cleanTel = String(booking.customerPhone || '').replace(/[^0-9+]/g, '');
         await sendTelegramMessage(
           db.settings,

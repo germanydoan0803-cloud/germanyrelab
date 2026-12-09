@@ -172,7 +172,7 @@ function renderBookings() {
             <span class="badge ${st.cls}">${st.label}</span>
           </div>
           <div style="font-size: 14px;">
-            <div><strong>${escapeHtml(b.customerName)}</strong> — <a href="tel:${escapeHtml(cleanTel)}">${escapeHtml(b.customerPhone)}</a></div>
+            <div><strong>${escapeHtml(b.customerName)}</strong> — <a href="tel:${escapeHtml(cleanTel)}">${escapeHtml(b.customerPhone)}</a>${b.customerEmail ? ` • <span style="color: var(--text-muted); font-size: 13px;">${escapeHtml(b.customerEmail)}</span>` : ''}</div>
             <div style="color: var(--text-muted); margin-top: 2px;">${escapeHtml(b.serviceName)} (${b.durationMinutes}p • ${formatVnd(b.priceVnd)})</div>
             ${b.note ? `<div style="margin-top: 4px; font-size: 13px; background: var(--bg); padding: 6px 10px; border-radius: 6px;">📝 ${escapeHtml(b.note)}</div>` : ''}
           </div>
@@ -290,6 +290,8 @@ function renderSettings() {
   document.getElementById('setNtfyTopic').value = s.ntfyTopic || '';
   document.getElementById('setTgToken').value = s.telegramBotToken || '';
   document.getElementById('setTgChatId').value = s.telegramChatId || '';
+  document.getElementById('setGmailUser').value = s.gmailUser || '';
+  document.getElementById('setGmailPass').value = s.gmailAppPassword || '';
   document.getElementById('setInterval').value = s.slotIntervalMinutes || 30;
   document.getElementById('setBuffer').value = s.bufferMinutes || 15;
 
@@ -371,6 +373,8 @@ document.getElementById('settingsForm').addEventListener('submit', async (e) => 
     ntfyTopic: document.getElementById('setNtfyTopic').value.trim(),
     telegramBotToken: document.getElementById('setTgToken').value.trim(),
     telegramChatId: document.getElementById('setTgChatId').value.trim(),
+    gmailUser: document.getElementById('setGmailUser').value.trim(),
+    gmailAppPassword: document.getElementById('setGmailPass').value.trim(),
     slotIntervalMinutes: Number(document.getElementById('setInterval').value),
     bufferMinutes: Number(document.getElementById('setBuffer').value),
     workingHours,
@@ -411,6 +415,26 @@ document.getElementById('testNtfyBtn').addEventListener('click', async () => {
       }),
     });
     msgEl.textContent = '✓ Đã gửi! Hãy kiểm tra app ntfy trên điện thoại.';
+    msgEl.style.color = 'var(--primary)';
+  } catch (err) {
+    msgEl.textContent = '✕ ' + err.message;
+    msgEl.style.color = 'var(--danger)';
+  }
+});
+
+document.getElementById('testEmailBtn').addEventListener('click', async () => {
+  const msgEl = document.getElementById('testEmailMsg');
+  msgEl.textContent = 'Đang gửi...';
+  msgEl.style.color = 'var(--text-muted)';
+  try {
+    await apiFetch('/api/admin/test-email', {
+      method: 'POST',
+      body: JSON.stringify({
+        gmailUser: document.getElementById('setGmailUser').value.trim(),
+        gmailAppPassword: document.getElementById('setGmailPass').value.trim(),
+      }),
+    });
+    msgEl.textContent = '✓ Đã gửi email thử vào Gmail của bạn!';
     msgEl.style.color = 'var(--primary)';
   } catch (err) {
     msgEl.textContent = '✕ ' + err.message;
