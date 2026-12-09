@@ -433,6 +433,7 @@ app.post('/api/telegram/webhook', async (req, res) => {
         }
         booking.status = 'confirmed';
         writeDb(db);
+        const cleanTel = String(booking.customerPhone || '').replace(/[^0-9+]/g, '');
         await telegramApi(token, 'answerCallbackQuery', {
           callback_query_id: cq.id,
           text: `✅ Đã khoá giờ ${booking.date} ${booking.startTime}!`,
@@ -440,7 +441,23 @@ app.post('/api/telegram/webhook', async (req, res) => {
         await telegramApi(token, 'editMessageText', {
           chat_id: fromChatId,
           message_id: cq.message.message_id,
-          text: `✅ ĐÃ XÁC NHẬN & KHOÁ GIỜ\n📌 Mã: ${booking.code}\n👤 Khách: ${booking.customerName} (${booking.customerPhone})\n💆 Gói: ${booking.serviceName}\n📅 Thời gian: ${booking.date} • ${booking.startTime} - ${booking.endTime}`,
+          text: [
+            `✅ ĐÃ XÁC NHẬN & KHOÁ GIỜ`,
+            `📌 Mã: ${booking.code}`,
+            `👤 Khách: ${booking.customerName}`,
+            `📞 Bấm gọi: ${cleanTel || booking.customerPhone}`,
+            `💆 Gói: ${booking.serviceName}`,
+            `📅 Thời gian: ${booking.date} • ${booking.startTime} - ${booking.endTime}`,
+            ``,
+            `📋 Mẫu nhắn khách: "Chào ${booking.customerName}, Germany ReLab xác nhận lịch ${booking.serviceName} lúc ${booking.startTime} ngày ${booking.date} (Mã ${booking.code}) nhé!"`,
+          ].join('\n'),
+          reply_markup: cleanTel
+            ? {
+                inline_keyboard: [
+                  [{ text: '💬 Nhắn Zalo cho khách', url: `https://zalo.me/${cleanTel}` }],
+                ],
+              }
+            : undefined,
         });
       } else if (action === 'cancel') {
         booking.status = 'cancelled';
@@ -497,9 +514,26 @@ app.post('/api/telegram/webhook', async (req, res) => {
         }
         booking.status = 'confirmed';
         writeDb(db);
+        const cleanTel = String(booking.customerPhone || '').replace(/[^0-9+]/g, '');
         await sendTelegramMessage(
           db.settings,
-          `✅ Đã xác nhận & KHOÁ GIỜ cho mã ${booking.code}:\n👤 ${booking.customerName} (${booking.customerPhone})\n📅 ${booking.date} • ${booking.startTime} - ${booking.endTime}`
+          [
+            `✅ Đã xác nhận & KHOÁ GIỜ cho mã ${booking.code}:`,
+            `👤 ${booking.customerName}`,
+            `📞 Bấm gọi: ${cleanTel || booking.customerPhone}`,
+            `📅 ${booking.date} • ${booking.startTime} - ${booking.endTime}`,
+            ``,
+            `📋 Mẫu nhắn khách: "Chào ${booking.customerName}, Germany ReLab xác nhận lịch ${booking.serviceName} lúc ${booking.startTime} ngày ${booking.date} (Mã ${booking.code}) nhé!"`,
+          ].join('\n'),
+          cleanTel
+            ? {
+                reply_markup: {
+                  inline_keyboard: [
+                    [{ text: '💬 Nhắn Zalo cho khách', url: `https://zalo.me/${cleanTel}` }],
+                  ],
+                },
+              }
+            : {}
         );
       } else if (isCancel) {
         booking.status = 'cancelled';
