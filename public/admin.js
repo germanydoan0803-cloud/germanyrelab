@@ -283,6 +283,7 @@ function renderSettings() {
   document.getElementById('setBio').value = s.bio || '';
   document.getElementById('setLocation').value = s.location || '';
   document.getElementById('setZaloLink').value = s.zaloLink || '';
+  document.getElementById('setNtfyTopic').value = s.ntfyTopic || '';
   document.getElementById('setTgToken').value = s.telegramBotToken || '';
   document.getElementById('setTgChatId').value = s.telegramChatId || '';
   document.getElementById('setInterval').value = s.slotIntervalMinutes || 30;
@@ -363,6 +364,7 @@ document.getElementById('settingsForm').addEventListener('submit', async (e) => 
     bio: document.getElementById('setBio').value,
     location: document.getElementById('setLocation').value,
     zaloLink: document.getElementById('setZaloLink').value,
+    ntfyTopic: document.getElementById('setNtfyTopic').value.trim(),
     telegramBotToken: document.getElementById('setTgToken').value.trim(),
     telegramChatId: document.getElementById('setTgChatId').value.trim(),
     slotIntervalMinutes: Number(document.getElementById('setInterval').value),
@@ -391,6 +393,25 @@ document.getElementById('settingsForm').addEventListener('submit', async (e) => 
   msg.textContent = '✓ Đã lưu cài đặt!';
   setTimeout(() => (msg.textContent = ''), 2500);
   await loadDashboard();
+});
+
+document.getElementById('testNtfyBtn').addEventListener('click', async () => {
+  const msgEl = document.getElementById('testNtfyMsg');
+  msgEl.textContent = 'Đang gửi...';
+  msgEl.style.color = 'var(--text-muted)';
+  try {
+    await apiFetch('/api/admin/test-ntfy', {
+      method: 'POST',
+      body: JSON.stringify({
+        ntfyTopic: document.getElementById('setNtfyTopic').value.trim(),
+      }),
+    });
+    msgEl.textContent = '✓ Đã gửi! Hãy kiểm tra app ntfy trên điện thoại.';
+    msgEl.style.color = 'var(--primary)';
+  } catch (err) {
+    msgEl.textContent = '✕ ' + err.message;
+    msgEl.style.color = 'var(--danger)';
+  }
 });
 
 document.getElementById('testTgBtn').addEventListener('click', async () => {

@@ -211,7 +211,22 @@
             <input class="form-control" id="setZaloLink" />
           </div>
           <div style="background: var(--surface-soft); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 14px; margin-bottom: 14px;">
-            <h4 style="margin-bottom: 6px;">🔔 Thông báo về điện thoại qua Telegram</h4>
+            <h4 style="margin-bottom: 6px;">🔔 Thông báo về điện thoại qua ntfy (Nhanh nhất, không cần tài khoản)</h4>
+            <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 10px;">
+              Tải app <strong>ntfy</strong> trên iPhone/Android → bấm dấu <code>+</code> và nhập một tên kênh bí mật của riêng bạn (VD: <code>germanyrelab-0909054510</code>), rồi dán đúng tên kênh đó vào ô dưới đây.
+            </p>
+            <div class="form-group" style="margin-bottom: 10px;">
+              <label>Tên kênh ntfy (Topic)</label>
+              <input class="form-control" id="setNtfyTopic" placeholder="VD: germanyrelab-0909054510" />
+            </div>
+            <div style="display: flex; align-items: center; gap: 10px;">
+              <button type="button" class="btn btn-outline btn-sm" id="testNtfyBtn">🔔 Gửi thông báo thử</button>
+              <span id="testNtfyMsg" style="font-size: 12px;"></span>
+            </div>
+          </div>
+
+          <div style="background: var(--surface-soft); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 14px; margin-bottom: 14px;">
+            <h4 style="margin-bottom: 6px;">✈️ Thông báo qua Telegram (Tuỳ chọn)</h4>
             <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 10px;">
               Tạo bot trên Telegram qua <code>@BotFather</code> để nhận tin nhắn báo ngay khi có khách đặt lịch.
             </p>

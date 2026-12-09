@@ -46,11 +46,30 @@ async function sendTelegramMessage(settings, text) {
   return data;
 }
 
+async function sendNtfyNotification(settings, titleAscii, body) {
+  const topic = (settings.ntfyTopic || process.env.NTFY_TOPIC || '').trim();
+  if (!topic) return { skipped: true };
+
+  const res = await fetch(`https://ntfy.sh/${encodeURIComponent(topic)}`, {
+    method: 'POST',
+    headers: {
+      Title: titleAscii,
+      Priority: 'high',
+      Tags: 'calendar',
+    },
+    body,
+  });
+  if (!res.ok) {
+    throw new Error(`ntfy trả về lỗi HTTP ${res.status}`);
+  }
+  return { ok: true };
+}
+
 // --- Public API ---
 
 app.get('/api/public/config', (req, res) => {
   const db = readDb();
-  const { adminPin, telegramBotToken, telegramChatId, ...publicSettings } = db.settings;
+  const { adminPin, ntfyTopic, telegramBotToken, telegramChatId, ...publicSettings } = db.settings;
   res.json({
     settings: publicSettings,
     services: db.services.filter((s) => s.active),
@@ -144,6 +163,9 @@ app.post('/api/public/bookings', (req, res) => {
 
   sendTelegramMessage(db.settings, msg).catch((err) => {
     console.error('Telegram notify error:', err.message);
+  });
+  sendNtfyNotification(db.settings, `${db.settings.brandName} - Lich dat moi`, msg).catch((err) => {
+    console.error('ntfy notify error:', err.message);
   });
 
   res.status(201).json({ booking });
@@ -255,6 +277,7 @@ app.put('/api/admin/settings', requireAdmin, (req, res) => {
     'location',
     'phone',
     'zaloLink',
+    'ntfyTopic',
     'telegramBotToken',
     'telegramChatId',
     'slotIntervalMinutes',
@@ -273,6 +296,24 @@ app.put('/api/admin/settings', requireAdmin, (req, res) => {
   }
   writeDb(db);
   res.json({ settings: db.settings });
+});
+
+app.post('/api/admin/test-ntfy', requireAdmin, async (req, res) => {
+  try {
+    const db = req.db;
+    const topic = (req.body?.ntfyTopic ?? db.settings.ntfyTopic ?? '').trim();
+    if (!topic) {
+      return res.status(400).json({ error: 'Vui lòng nhập tên kênh ntfy (Topic).' });
+    }
+    await sendNtfyNotification(
+      { ntfyTopic: topic },
+      `${db.settings.brandName} - Thu thong bao`,
+      `Kết nối ntfy thành công cho ${db.settings.brandName}! Khi có khách đặt lịch mới, điện thoại sẽ báo ngay.`
+    );
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
 });
 
 app.post('/api/admin/test-telegram', requireAdmin, async (req, res) => {
