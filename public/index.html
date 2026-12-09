@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Germany ReLab — Đặt lịch Trị liệu Online</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="container">
+    <div class="topbar">
+      <div class="topbar-brand">
+        <span>✦</span>
+        <span id="navBrandName">Germany ReLab</span>
+      </div>
+      <div class="topbar-actions">
+        <button class="btn btn-outline btn-sm" id="openLookupBtn">Tra cứu lịch</button>
+        <a class="btn btn-ghost btn-sm" href="/admin">Quản lý</a>
+      </div>
+    </div>
+
+    <div class="hero-card">
+      <div class="hero-badge">Bảng giá trị liệu &amp; Đặt lịch</div>
+      <h1 id="heroTitle">Germany ReLab</h1>
+      <p class="hero-bio" id="heroBio">Đang tải thông tin...</p>
+      <div class="hero-meta">
+        <span id="heroTrainer">👤 Coach</span>
+        <span id="heroLocation">📍 Địa điểm</span>
+        <a id="heroZalo" href="#" target="_blank" rel="noopener">💬 Nhắn Zalo</a>
+      </div>
+    </div>
+
+    <div id="bookingFlow">
+      <!-- Step 1: Service -->
+      <section class="card">
+        <div class="section-header">
+          <span class="step-num">1</span>
+          <h2>Chọn gói giãn cơ</h2>
+        </div>
+        <div class="service-list" id="serviceList">
+          <div class="empty-state">Đang tải danh sách gói...</div>
+        </div>
+      </section>
+
+      <!-- Step 2: Date & Time -->
+      <section class="card">
+        <div class="section-header">
+          <span class="step-num">2</span>
+          <h2>Chọn ngày &amp; khung giờ trống</h2>
+        </div>
+        <div class="date-strip" id="dateStrip"></div>
+        <div id="slotsContainer">
+          <div class="empty-state">Vui lòng chọn gói giãn cơ trước.</div>
+        </div>
+      </section>
+
+      <!-- Step 3: Customer Info -->
+      <section class="card">
+        <div class="section-header">
+          <span class="step-num">3</span>
+          <h2>Thông tin của bạn</h2>
+        </div>
+
+        <div class="summary-bar hidden" id="summaryBar">
+          <div>
+            <strong id="summaryService"></strong>
+            <div style="color: var(--text-muted); font-size: 12px;" id="summaryDateTime"></div>
+          </div>
+          <strong style="color: var(--primary);" id="summaryPrice"></strong>
+        </div>
+
+        <div class="alert-error hidden" id="formError"></div>
+
+        <form id="bookingForm">
+          <div class="form-group">
+            <label for="customerName">Họ và tên *</label>
+            <input class="form-control" id="customerName" type="text" placeholder="Ví dụ: Nguyễn Minh Anh" required />
+          </div>
+
+          <div class="form-group">
+            <label for="customerPhone">Số điện thoại / Zalo *</label>
+            <input class="form-control" id="customerPhone" type="tel" placeholder="Ví dụ: 0901234567" required />
+          </div>
+
+          <div class="form-group">
+            <label for="customerNote">Tình trạng cơ / Ghi chú (tuỳ chọn)</label>
+            <div class="quick-chips">
+              <button type="button" class="chip-btn" data-note="Đau mỏi cổ vai gáy">Đau cổ vai gáy</button>
+              <button type="button" class="chip-btn" data-note="Căng lưng dưới">Căng lưng dưới</button>
+              <button type="button" class="chip-btn" data-note="Căng cơ chân sau tập/chạy bộ">Căng cơ chân</button>
+              <button type="button" class="chip-btn" data-note="Thư giãn toàn thân">Thư giãn toàn thân</button>
+            </div>
+            <textarea class="form-control" id="customerNote" placeholder="Bạn đang mỏi vùng nào hoặc có lưu ý chấn thương gì không?"></textarea>
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-block" id="submitBtn" disabled>
+            Xác nhận đặt lịch
+          </button>
+        </form>
+      </section>
+    </div>
+
+    <!-- Confirmation View -->
+    <section class="card confirm-card hidden" id="confirmView">
+      <div class="confirm-icon">✓</div>
+      <h2>Đặt lịch thành công!</h2>
+      <p style="color: var(--text-muted); font-size: 14px; margin-top: 4px;">
+        Lịch của bạn đã được ghi nhận. Vui lòng lưu mã lịch hẹn bên dưới:
+      </p>
+      <div class="booking-code-box" id="confirmCode">GC-0000</div>
+
+      <div class="confirm-details" id="confirmDetails"></div>
+
+      <div class="confirm-actions">
+        <a class="btn btn-primary" id="googleCalLink" href="#" target="_blank" rel="noopener">
+          📅 Thêm vào Google Calendar
+        </a>
+        <a class="btn btn-outline" id="icsDownloadLink" href="#">
+          ⬇ Tải file lịch (.ics)
+        </a>
+        <a class="btn btn-outline" id="confirmZaloLink" href="#" target="_blank" rel="noopener">
+          💬 Nhắn Zalo cho Coach
+        </a>
+        <button class="btn btn-ghost" id="bookAnotherBtn">Đặt thêm lịch khác</button>
+      </div>
+    </section>
+  </div>
+
+  <!-- Lookup Modal -->
+  <div class="modal-backdrop hidden" id="lookupModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Tra cứu lịch hẹn</h3>
+        <button class="btn btn-ghost btn-sm" id="closeLookupBtn">✕</button>
+      </div>
+      <div class="form-group">
+        <label for="lookupCodeInput">Nhập mã đặt lịch (VD: GC-1234)</label>
+        <div style="display: flex; gap: 8px;">
+          <input class="form-control" id="lookupCodeInput" type="text" placeholder="GC-XXXX" />
+          <button class="btn btn-primary" id="lookupSubmitBtn">Tìm</button>
+        </div>
+      </div>
+      <div id="lookupResult"></div>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

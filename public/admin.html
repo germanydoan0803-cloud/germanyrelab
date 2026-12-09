@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quản lý Lịch — Germany ReLab</title>
+  <link rel="stylesheet" href="/styles.css" />
+  <style>
+    .container { max-width: 880px; }
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 14px 16px;
+    }
+    .stat-label { font-size: 12px; color: var(--text-muted); font-weight: 600; }
+    .stat-value { font-size: 22px; font-weight: 800; color: var(--primary); margin-top: 4px; }
+    .tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+    .tab-btn {
+      padding: 9px 16px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      font-weight: 600;
+      font-size: 14px;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .tab-btn.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+    .booking-card {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 14px 16px;
+      margin-bottom: 10px;
+      background: var(--surface);
+    }
+    .booking-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .badge {
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .badge-confirmed { background: #dcfce7; color: #166534; }
+    .badge-completed { background: #dbeafe; color: #1e40af; }
+    .badge-cancelled { background: #fee2e2; color: #991b1b; }
+    .badge-pending { background: #fef3c7; color: #92400e; }
+    .booking-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+    .schedule-row {
+      display: grid;
+      grid-template-columns: 90px 1fr 1fr 1fr 1fr;
+      gap: 8px;
+      align-items: center;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 13px;
+    }
+    @media (max-width: 640px) {
+      .schedule-row { grid-template-columns: 1fr 1fr; }
+    }
+    .link-banner {
+      background: var(--primary-soft);
+      border: 1px solid #b7dfc9;
+      border-radius: var(--radius-sm);
+      padding: 12px 16px;
+      margin-bottom: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="topbar">
+      <div class="topbar-brand">
+        <span>✦</span>
+        <span>Quản lý Germany ReLab</span>
+      </div>
+      <div class="topbar-actions">
+        <a class="btn btn-outline btn-sm" href="/">Trang khách đặt lịch</a>
+        <button class="btn btn-ghost btn-sm hidden" id="logoutBtn">Đăng xuất</button>
+      </div>
+    </div>
+
+    <!-- Login Card -->
+    <section class="card" id="loginCard" style="max-width: 400px; margin: 40px auto;">
+      <h2 style="margin-bottom: 6px;">Đăng nhập Quản trị</h2>
+      <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 16px;">
+        Nhập mã PIN để xem và quản lý lịch hẹn (mặc định: <code>1234</code>).
+      </p>
+      <div class="alert-error hidden" id="loginError"></div>
+      <form id="loginForm">
+        <div class="form-group">
+          <label for="pinInput">Mã PIN</label>
+          <input class="form-control" id="pinInput" type="password" placeholder="Nhập mã PIN" required />
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">Đăng nhập</button>
+      </form>
+    </section>
+
+    <!-- Admin Dashboard -->
+    <div id="dashboard" class="hidden">
+      <div class="link-banner">
+        <div>
+          <div style="font-size: 12px; color: var(--primary); font-weight: 700;">LINK ĐẶT LỊCH CHO KHÁCH HÀNG</div>
+          <code id="shareLinkText" style="font-size: 13px; word-break: break-all;"></code>
+        </div>
+        <button class="btn btn-primary btn-sm" id="copyLinkBtn">📋 Copy Link</button>
+      </div>
+
+      <div class="stats-grid" id="statsGrid"></div>
+
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="bookings">📅 Lịch hẹn</button>
+        <button class="tab-btn" data-tab="services">💆 Gói dịch vụ</button>
+        <button class="tab-btn" data-tab="settings">⚙️ Giờ làm việc &amp; Cài đặt</button>
+      </div>
+
+      <!-- Tab: Bookings -->
+      <section class="card" id="tab-bookings">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px;">
+          <h3>Danh sách lịch hẹn</h3>
+          <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+            <button class="btn btn-outline btn-sm filter-btn active" data-filter="upcoming">Sắp tới</button>
+            <button class="btn btn-outline btn-sm filter-btn" data-filter="today">Hôm nay</button>
+            <button class="btn btn-outline btn-sm filter-btn" data-filter="all">Tất cả</button>
+            <button class="btn btn-outline btn-sm filter-btn" data-filter="cancelled">Đã huỷ</button>
+          </div>
+        </div>
+        <div id="bookingsList"></div>
+      </section>
+
+      <!-- Tab: Services -->
+      <section class="card hidden" id="tab-services">
+        <h3 style="margin-bottom: 14px;">Các gói giãn cơ</h3>
+        <div id="adminServicesList" style="margin-bottom: 20px;"></div>
+
+        <h4 style="margin-bottom: 10px;">+ Thêm gói dịch vụ mới</h4>
+        <form id="addServiceForm" style="display: grid; gap: 10px;">
+          <div style="display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 10px;">
+            <input class="form-control" id="newSvcName" placeholder="Tên gói (VD: Giãn cơ lưng)" required />
+            <input class="form-control" id="newSvcDuration" type="number" min="15" step="5" placeholder="Phút (VD: 60)" required />
+            <input class="form-control" id="newSvcPrice" type="number" min="0" step="10000" placeholder="Giá VND" required />
+          </div>
+          <input class="form-control" id="newSvcTag" placeholder="Nhãn nổi bật (tuỳ chọn, VD: Mới)" />
+          <input class="form-control" id="newSvcDesc" placeholder="Mô tả ngắn về gói dịch vụ" />
+          <button type="submit" class="btn btn-primary" style="justify-self: start;">Thêm gói</button>
+        </form>
+      </section>
+
+      <!-- Tab: Settings -->
+      <section class="card hidden" id="tab-settings">
+        <h3 style="margin-bottom: 14px;">Thông tin hiển thị &amp; Lịch làm việc</h3>
+        <form id="settingsForm">
+          <div class="form-group">
+            <label>Tên thương hiệu / Studio</label>
+            <input class="form-control" id="setBrandName" required />
+          </div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+            <div class="form-group">
+              <label>Tên Coach / Chuyên viên</label>
+              <input class="form-control" id="setTrainerName" required />
+            </div>
+            <div class="form-group">
+              <label>Số điện thoại</label>
+              <input class="form-control" id="setPhone" />
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Giới thiệu ngắn</label>
+            <input class="form-control" id="setBio" />
+          </div>
+          <div class="form-group">
+            <label>Địa điểm tập</label>
+            <input class="form-control" id="setLocation" />
+          </div>
+          <div class="form-group">
+            <label>Link Zalo (VD: https://zalo.me/0901234567)</label>
+            <input class="form-control" id="setZaloLink" />
+          </div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px;">
+            <div class="form-group">
+              <label>Khoảng cách slot (phút)</label>
+              <input class="form-control" id="setInterval" type="number" min="15" step="15" />
+            </div>
+            <div class="form-group">
+              <label>Nghỉ giữa 2 khách (phút)</label>
+              <input class="form-control" id="setBuffer" type="number" min="0" step="5" />
+            </div>
+            <div class="form-group">
+              <label>Đổi mã PIN (tuỳ chọn)</label>
+              <input class="form-control" id="setNewPin" type="password" placeholder="Để trống nếu giữ nguyên" />
+            </div>
+          </div>
+
+          <h4 style="margin: 16px 0 8px;">Khung giờ làm việc theo ngày</h4>
+          <div style="font-size: 12px; color: var(--text-muted); margin-bottom: 8px;">
+            Cột: Ngày | Bắt đầu | Kết thúc | Nghỉ trưa từ | Nghỉ trưa đến
+          </div>
+          <div id="workingHoursEditor"></div>
+
+          <h4 style="margin: 16px 0 8px;">Ngày nghỉ đặc biệt (Block ngày)</h4>
+          <div style="display: flex; gap: 8px; margin-bottom: 10px;">
+            <input class="form-control" id="blockDateInput" type="date" style="max-width: 200px;" />
+            <button type="button" class="btn btn-outline" id="addBlockedDateBtn">+ Thêm ngày nghỉ</button>
+          </div>
+          <div id="blockedDatesList" style="display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 18px;"></div>
+
+          <button type="submit" class="btn btn-primary">💾 Lưu cài đặt</button>
+          <span id="settingsSavedMsg" style="margin-left: 10px; font-size: 13px; color: var(--primary); font-weight: 600;"></span>
+        </form>
+      </section>
+    </div>
+  </div>
+
+  <script src="/admin.js"></script>
+</body>
+</html>
